@@ -512,7 +512,7 @@
 
     <article class="kpi">
       <div class="flex items-start justify-between gap-2">
-        <p class="kpi-label">Выручка по заказам</p>
+        <p class="kpi-label">Выручка по выданным</p>
         <span class="kpi-icon" style="--ic:#F97316;--ib:#FFF7ED">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v.01M18 15v.01"/></svg>
         </span>
@@ -557,7 +557,7 @@
   </section>
 
   <section id="boardView" class="mt-3 sm:mt-4" aria-label="Канбан-доска заказ-нарядов">
-    <div id="board" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"></div>
+    <div id="board" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5"></div>
   </section>
 
   <section id="tableView" class="mt-3 hidden sm:mt-4" aria-label="Таблица заказ-нарядов">
@@ -681,7 +681,8 @@
                   <option value="intake">Приёмка</option>
                   <option value="inwork">В работе</option>
                   <option value="waiting">Ждёт запчасти</option>
-                  <option value="done">Готово / Выдано</option>
+                  <option value="done">Готово</option>
+                  <option value="issued">Выдано</option>
                 </select>
               </label>
               <label class="flabel sm:col-span-2" for="fComment">Комментарий мастера
@@ -725,14 +726,16 @@
     intake:  { label: 'Приёмка',         short: 'Приёмка',  color: '#3B82F6', next: 'inwork',  nextLabel: 'В работу' },
     inwork:  { label: 'В работе',        short: 'В работе', color: '#F59E0B', next: 'waiting', nextLabel: 'Ждёт запчасти' },
     waiting: { label: 'Ждёт запчасти',   short: 'Ждёт запчасти', color: '#F59E0B', next: 'done', nextLabel: 'Готово' },
-    done:    { label: 'Готово / Выдано', short: 'Готово',   color: '#10B981', next: null,      nextLabel: '' }
+    done:    { label: 'Готово',          short: 'Готово',   color: '#10B981', next: 'issued',  nextLabel: 'Выдать' },
+    issued:  { label: 'Выдано',          short: 'Выдано',   color: '#64748B', next: null,      nextLabel: '' }
   };
-  var STATUS_ORDER = ['intake', 'inwork', 'waiting', 'done'];
+  var STATUS_ORDER = ['intake', 'inwork', 'waiting', 'done', 'issued'];
   var COLUMNS = [
     { key: 'intake',  title: 'Приёмка' },
     { key: 'inwork',  title: 'В работе' },
     { key: 'waiting', title: 'Ждёт запчасти' },
-    { key: 'done',    title: 'Готово / Выдано' }
+    { key: 'done',    title: 'Готово' },
+    { key: 'issued',  title: 'Выдано' }
   ];
 
   var MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -808,7 +811,7 @@
   }
 
   function isLate(order) {
-    return order.status !== 'done' && !!order.due && order.due < todayISO();
+    return order.status !== 'done' && order.status !== 'issued' && !!order.due && order.due < todayISO();
   }
 
   function money(value) {
@@ -906,7 +909,7 @@
         comment: 'Стекло оригинальное, гарантия 1 год. Клиент просил позвонить за час до выдачи.'
       },
       {
-        id: uid(), number: 'ЗН-108', createdAt: created, status: 'done', due: shiftISO(-1),
+        id: uid(), number: 'ЗН-108', createdAt: created, status: 'issued', due: shiftISO(-1),
         mechanic: 'Дмитрий Лебедев',
         client: { name: 'Павел Ефимов', phone: '+7 910 355-72-08' },
         car: { model: 'Lada Vesta', plate: 'М674АС62', mileage: 64800 },
@@ -1068,11 +1071,11 @@
   }
 
   function renderKPI() {
-    var counts = { intake: 0, inwork: 0, waiting: 0, done: 0 };
+    var counts = { intake: 0, inwork: 0, waiting: 0, done: 0, issued: 0 };
     var revenue = 0;
     state.orders.forEach(function (order) {
       counts[order.status] = (counts[order.status] || 0) + 1;
-      revenue += totalOf(order);
+      if (order.status === 'issued') revenue += totalOf(order);
     });
 
     var active = counts.intake + counts.inwork + counts.waiting;
@@ -1096,9 +1099,9 @@
     $('kpiLateCard').classList.toggle('kpi-late', late.length > 0);
 
     $('kpiRevenue').textContent = money(revenue);
-    $('kpiRevenueSub').textContent = state.orders.length
-      ? 'Средний чек ' + money(Math.round(revenue / state.orders.length))
-      : 'Нет данных';
+    $('kpiRevenueSub').textContent = counts.issued
+      ? 'Средний чек ' + money(Math.round(revenue / counts.issued))
+      : 'Выданных заказов нет';
   }
 
   function cardHTML(order) {
